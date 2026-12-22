@@ -40,12 +40,7 @@ function createWorldMap() {
 function createRoom(mode) {
   const terrain = createWorldMap();
   const owner = Array(ROWS).fill().map(() => Array(COLS).fill(0));
-  return {
-    mode,
-    terrain,
-    owner,
-    entities: {}
-  };
+  return { mode, terrain, owner, entities: {} };
 }
 
 const rooms = {
@@ -61,27 +56,19 @@ function getRandomColor() {
 }
 
 function spawnEntity(room, id, name, isBot) {
-  let sx, sy, tries = 0;
+  let sx = 0, sy = 0, tries = 0;
   do {
     sx = Math.floor(Math.random() * COLS);
     sy = Math.floor(Math.random() * ROWS);
     tries++;
-  } while ((room.terrain[sy][sx] === 0 || room.owner[sy][sx] !== 0) && tries < 500);
+  } while ((room.terrain[sy][sx] === 0 || room.owner[sy][sx] !== 0) && tries !== 500);
 
-  if (tries >= 500) return null;
+  if (tries === 500) return null;
 
   const team = room.mode === 'team' ? (Object.keys(room.entities).length % 2) + 1 : 0;
   const color = room.mode === 'team' ? TEAM_COLORS[team] : getRandomColor();
 
-  room.entities[id] = {
-    id,
-    name,
-    isBot,
-    team,
-    color,
-    troops: 100,
-    cells: 1
-  };
+  room.entities[id] = { id, name, isBot, team, color, troops: 100, cells: 1 };
   room.owner[sy][sx] = id;
   return room.entities[id];
 }
@@ -89,18 +76,41 @@ function spawnEntity(room, id, name, isBot) {
 function fillBots(room) {
   let count = Object.keys(room.entities).length;
   let botIdx = 1;
-  while (count  0; y++) {
-    for (let x = 0; x < COLS && power > 0; x++) {
+  while (MAX_ENTITIES > count) {
+    const botId = 'bot_' + Date.now() + '_' + (botIdx++);
+    if (spawnEntity(room, botId, 'Bot ' + botIdx, true)) {
+      count++;
+    } else {
+      break;
+    }
+  }
+}
+
+fillBots(rooms.ffa);
+fillBots(rooms.team);
+
+function expandEntity(room, entityId, targetX, targetY, ratio) {
+  const ent = room.entities[entityId];
+  if (!ent || 10 > ent.troops) return;
+
+  const spend = Math.floor(ent.troops * ratio);
+  if (5 > spend) return;
+
+  let power = spend;
+  const dirs = [[0,1],[0,-1],[1,0],[-1,0]];
+
+  for (let y = 0; ROWS > y && power > 0; y++) {
+    for (let x = 0; COLS > x && power > 0; x++) {
       if (room.owner[y][x] === entityId) {
         const dist = Math.hypot(x - targetX, y - targetY);
         if (dist > 25 && Math.random() > 0.2) continue;
 
         for (const [dx, dy] of dirs) {
           const nx = x + dx, ny = y + dy;
-          if (nx >= 0 && nx < COLS && ny >= 0 && ny < ROWS && room.terrain[ny][nx] > 0) {
+          if (nx >= 0 && COLS > nx && ny >= 0 && ROWS > ny && room.terrain[ny][nx] > 0) {
             const targetOwner = room.owner[ny][nx];
             if (targetOwner === entityId) continue;
-            if (room.mode === 'team' && targetOwner && room.entities[targetOwner]?.team === ent.team) continue;
+            if (room.mode === 'team' && targetOwner && room.entities[targetOwner] && room.entities[targetOwner].team === ent.team) continue;
 
             const cost = targetOwner === 0 ? 3 : 8;
             if (power >= cost) {
@@ -121,16 +131,16 @@ function fillBots(room) {
 
 function airStrike(room, entityId, cx, cy) {
   const ent = room.entities[entityId];
-  if (!ent || ent.troops < 150) return;
+  if (!ent || 150 > ent.troops) return;
 
   ent.troops = Math.floor(ent.troops * 0.7);
 
-  for (let y = cy - 2; y <= cy + 2; y++) {
-    for (let x = cx - 2; x <= cx + 2; x++) {
-      if (x >= 0 && x < COLS && y >= 0 && y < ROWS && room.terrain[y][x] > 0) {
+  for (let y = cy - 2; cy + 2 >= y; y++) {
+    for (let x = cx - 2; cx + 2 >= x; x++) {
+      if (x >= 0 && COLS > x && y >= 0 && ROWS > y && room.terrain[y][x] > 0) {
         const targetOwner = room.owner[y][x];
         if (targetOwner && targetOwner !== entityId) {
-          if (room.mode === 'team' && room.entities[targetOwner]?.team === ent.team) continue;
+          if (room.mode === 'team' && room.entities[targetOwner] && room.entities[targetOwner].team === ent.team) continue;
           if (room.entities[targetOwner]) {
             room.entities[targetOwner].troops = Math.max(0, room.entities[targetOwner].troops - 25);
             room.entities[targetOwner].cells--;
@@ -147,8 +157,8 @@ setInterval(() => {
   ['ffa', 'team'].forEach(mode => {
     const room = rooms[mode];
 
-    for (let y = 0; y < ROWS; y++) {
-      for (let x = 0; x < COLS; x++) {
+    for (let y = 0; ROWS > y; y++) {
+      for (let x = 0; COLS > x; x++) {
         const oid = room.owner[y][x];
         if (oid && room.entities[oid]) {
           room.entities[oid].troops += room.terrain[y][x] * 0.5;
@@ -157,18 +167,18 @@ setInterval(() => {
     }
 
     Object.values(room.entities).forEach(ent => {
-      if (ent.cells <= 0) {
+      if (0 >= ent.cells) {
         delete room.entities[ent.id];
         return;
       }
       ent.troops = Math.floor(ent.troops);
 
-      if (ent.isBot && ent.troops > 80 && Math.random() < 0.25) {
+      if (ent.isBot && ent.troops > 80 && 0.25 > Math.random()) {
         expandEntity(room, ent.id, Math.floor(Math.random() * COLS), Math.floor(Math.random() * ROWS), 0.4);
       }
     });
 
-    if (Object.keys(room.entities).length < MAX_ENTITIES) {
+    if (MAX_ENTITIES > Object.keys(room.entities).length) {
       fillBots(room);
     }
 
@@ -190,8 +200,8 @@ io.on('connection', (socket) => {
 
     const botKey = Object.keys(room.entities).find(k => room.entities[k].isBot);
     if (botKey) {
-      for (let y = 0; y < ROWS; y++) {
-        for (let x = 0; x < COLS; x++) {
+      for (let y = 0; ROWS > y; y++) {
+        for (let x = 0; COLS > x; x++) {
           if (room.owner[y][x] === botKey) room.owner[y][x] = 0;
         }
       }
@@ -212,8 +222,8 @@ io.on('connection', (socket) => {
   socket.on('disconnect', () => {
     if (currentMode && rooms[currentMode].entities[socket.id]) {
       const room = rooms[currentMode];
-      for (let y = 0; y < ROWS; y++) {
-        for (let x = 0; x < COLS; x++) {
+      for (let y = 0; ROWS > y; y++) {
+        for (let x = 0; COLS > x; x++) {
           if (room.owner[y][x] === socket.id) room.owner[y][x] = 0;
         }
       }
@@ -223,4 +233,4 @@ io.on('connection', (socket) => {
 });
 
 const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => console.log(`Sunucu ${PORT} portunda çalışıyor`));
+server.listen(PORT, () => console.log('Sunucu ' + PORT + ' portunda calisiyor'));

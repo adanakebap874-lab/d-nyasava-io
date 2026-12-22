@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
   <meta charset="UTF-8">
-  <title>Dünya Savaşı IO</title>
+  <title>Dunya Savasi IO</title>
   <style>
     body { margin: 0; background: #0b192c; color: #fff; font-family: sans-serif; overflow: hidden; display: flex; flex-direction: column; align-items: center; }
     #menu { position: absolute; top: 25%; background: rgba(15, 30, 50, 0.95); padding: 30px; border-radius: 12px; text-align: center; border: 1px solid #1e3e62; z-index: 10; }
@@ -17,21 +17,21 @@
 <body>
 
   <div id="menu">
-    <h2>🌍 Dünya Savaşı IO</h2>
-    <input type="text" id="playerName" placeholder="Oyuncu Adın" maxlength="14"><br>
+    <h2>Dunya Savasi IO</h2>
+    <input type="text" id="playerName" placeholder="Oyuncu Adin" maxlength="14"><br>
     <select id="gameMode">
       <option value="ffa">Herkes Tek (FFA)</option>
-      <option value="team">Takımlı Mod (Kırmızı vs Mavi)</option>
+      <option value="team">Takimli Mod (Kirmizi vs Mavi)</option>
     </select><br>
-    <button onclick="startGame()">Savaşa Katıl</button>
-    <p style="font-size: 13px; color: #aaa;">Koyu yeşil topraklar 3x daha hızlı asker üretir!</p>
+    <button onclick="startGame()">Savasa Katil</button>
+    <p style="font-size: 13px; color: #aaa;">Koyu yesil topraklar 3x daha hizli asker uretir!</p>
   </div>
 
   <div id="hud">
-    <div>🪖 Asker: <b id="troopCount">0</b> | 🗺️ Toprak: <b id="cellCount">0</b></div>
+    <div>Asker: <b id="troopCount">0</b> | Toprak: <b id="cellCount">0</b></div>
     <div>
-      Saldırı Gücü: <input type="range" id="ratioSlider" min="10" max="90" value="50" style="vertical-align: middle;">
-      <button id="airstrikeBtn" onclick="toggleAirStrike()">✈️ Hava Saldırısı (%30 Asker)</button>
+      Saldiri Gucu: <input type="range" id="ratioSlider" min="10" max="90" value="50" style="vertical-align: middle;">
+      <button id="airstrikeBtn" onclick="toggleAirStrike()">Hava Saldirisi (%30 Asker)</button>
     </div>
   </div>
 
@@ -75,16 +75,15 @@
     socket.on('state', ({ terrain, owner, entities }) => {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      for (let y = 0; y < terrain.length; y++) {
-        for (let x = 0; x < terrain[0].length; x++) {
+      for (let y = 0; terrain.length > y; y++) {
+        for (let x = 0; terrain[0].length > x; x++) {
           const t = terrain[y][x];
-          if (t === 0) continue; // Deniz
+          if (t === 0) continue;
 
           const oid = owner[y][x];
           if (oid && entities[oid]) {
             ctx.fillStyle = entities[oid].color;
           } else {
-            // Toprak verimliliğine göre yeşil tonları (1x açık, 3x koyu yeşil)
             ctx.fillStyle = t === 3 ? '#27ae60' : (t === 2 ? '#52be80' : '#a9dfbf');
           }
           ctx.fillRect(x * CELL_SIZE, y * CELL_SIZE, CELL_SIZE - 0.5, CELL_SIZE - 0.5);
@@ -100,4 +99,3 @@
   </script>
 </body>
 </html>
-

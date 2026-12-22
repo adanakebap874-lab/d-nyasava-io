@@ -1,1 +1,103 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <title>Dünya Savaşı IO</title>
+  <style>
+    body { margin: 0; background: #0b192c; color: #fff; font-family: sans-serif; overflow: hidden; display: flex; flex-direction: column; align-items: center; }
+    #menu { position: absolute; top: 25%; background: rgba(15, 30, 50, 0.95); padding: 30px; border-radius: 12px; text-align: center; border: 1px solid #1e3e62; z-index: 10; }
+    input, select, button { padding: 10px 15px; margin: 8px; font-size: 16px; border-radius: 6px; border: none; }
+    button { background: #ff6500; color: white; font-weight: bold; cursor: pointer; }
+    button:hover { background: #e05800; }
+    #hud { display: none; width: 100%; padding: 10px 20px; background: #102542; justify-content: space-between; align-items: center; box-sizing: border-box; }
+    canvas { border: 2px solid #1e3e62; cursor: crosshair; margin-top: 10px; background: #091d36; }
+    .active-btn { background: #e74c3c !important; box-shadow: 0 0 10px #e74c3c; }
+  </style>
+</head>
+<body>
+
+  <div id="menu">
+    <h2>🌍 Dünya Savaşı IO</h2>
+    <input type="text" id="playerName" placeholder="Oyuncu Adın" maxlength="14"><br>
+    <select id="gameMode">
+      <option value="ffa">Herkes Tek (FFA)</option>
+      <option value="team">Takımlı Mod (Kırmızı vs Mavi)</option>
+    </select><br>
+    <button onclick="startGame()">Savaşa Katıl</button>
+    <p style="font-size: 13px; color: #aaa;">Koyu yeşil topraklar 3x daha hızlı asker üretir!</p>
+  </div>
+
+  <div id="hud">
+    <div>🪖 Asker: <b id="troopCount">0</b> | 🗺️ Toprak: <b id="cellCount">0</b></div>
+    <div>
+      Saldırı Gücü: <input type="range" id="ratioSlider" min="10" max="90" value="50" style="vertical-align: middle;">
+      <button id="airstrikeBtn" onclick="toggleAirStrike()">✈️ Hava Saldırısı (%30 Asker)</button>
+    </div>
+  </div>
+
+  <canvas id="map" width="1000" height="550"></canvas>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    const canvas = document.getElementById('map');
+    const ctx = canvas.getContext('2d');
+    const CELL_SIZE = 10;
+    let airStrikeMode = false;
+
+    function startGame() {
+      const name = document.getElementById('playerName').value.trim() || 'Komutan';
+      const mode = document.getElementById('gameMode').value;
+      document.getElementById('menu').style.display = 'none';
+      document.getElementById('hud').style.display = 'flex';
+      socket.emit('join', { name, mode });
+    }
+
+    function toggleAirStrike() {
+      airStrikeMode = !airStrikeMode;
+      document.getElementById('airstrikeBtn').classList.toggle('active-btn', airStrikeMode);
+    }
+
+    canvas.addEventListener('click', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = Math.floor((e.clientX - rect.left) / CELL_SIZE);
+      const y = Math.floor((e.clientY - rect.top) / CELL_SIZE);
+
+      if (airStrikeMode) {
+        socket.emit('airstrike', { x, y });
+        toggleAirStrike();
+      } else {
+        const ratio = document.getElementById('ratioSlider').value / 100;
+        socket.emit('attack', { x, y, ratio });
+      }
+    });
+
+    socket.on('state', ({ terrain, owner, entities }) => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      for (let y = 0; y < terrain.length; y++) {
+        for (let x = 0; x < terrain[0].length; x++) {
+          const t = terrain[y][x];
+          if (t === 0) continue; // Deniz
+
+          const oid = owner[y][x];
+          if (oid && entities[oid]) {
+            ctx.fillStyle = entities[oid].color;
+          } else {
+            // Toprak verimliliğine göre yeşil tonları (1x açık, 3x koyu yeşil)
+            ctx.fillStyle = t === 3 ? '#27ae60' : (t === 2 ? '#52be80' : '#a9dfbf');
+          }
+          ctx.fillRect(x * CELL_SIZE, y * CELL_SIZE, CELL_SIZE - 0.5, CELL_SIZE - 0.5);
+        }
+      }
+
+      const me = entities[socket.id];
+      if (me) {
+        document.getElementById('troopCount').innerText = me.troops;
+        document.getElementById('cellCount').innerText = me.cells;
+      }
+    });
+  </script>
+</body>
+</html>
 
